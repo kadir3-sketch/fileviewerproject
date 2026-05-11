@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Dosya Yönetim Paneli</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; margin: 0; height: 100vh; background-color: #f4f4f9; }
+        #sidebar { width: 350px; background: #fff; border-right: 1px solid #ddd; padding: 20px; display: flex; flex-direction: column; }
+        #content { flex-grow: 1; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .upload-section { margin-bottom: 30px; padding: 15px; border: 2px dashed #3498db; border-radius: 10px; text-align: center; }
+        #fileList { list-style: none; padding: 0; overflow-y: auto; }
+        #fileList li { padding: 12px; margin-bottom: 8px; background: #eef2f7; border-radius: 6px; cursor: pointer; transition: 0.3s; color: #2c3e50; font-weight: 500; }
+        #fileList li:hover { background: #3498db; color: white; }
+        #previewArea { width: 100%; height: 100%; border: 1px solid #ccc; border-radius: 8px; background: white; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        iframe, img { width: 100%; height: 100%; border: none; object-fit: contain; }
+        button { background: #3498db; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; margin-top: 10px; }
+        button:hover { background: #2980b9; }
+    </style>
+</head>
+<body>
+
+<div id="sidebar">
+    <h2>Dosya Yükle</h2>
+    <div class="upload-section">
+        <input type="file" id="fileInput"><br>
+        <button onclick="uploadFile()">Sisteme Yükle</button>
+    </div>
+    <hr style="width: 100%;">
+    <h2>Dosyalarım</h2>
+    <ul id="fileList">
+        </ul>
+</div>
+
+<div id="content">
+    <h3>Dosya İçeriği</h3>
+    <div id="previewArea">
+        <p style="color: #999;">Görüntülemek için bir dosyaya tıklayın.</p>
+    </div>
+</div>
+
+<script>
+    // DİKKAT: Port numaran 7284 değilse aşağıdaki sayıyı değiştir!
+    const API_URL = "https://localhost:7284"; 
+
+    // Sayfa açıldığında dosyaları listele
+    window.onload = loadFiles;
+
+    async function uploadFile() {
+        const fileInput = document.getElementById('fileInput');
+        if (fileInput.files.length === 0) return alert("Lütfen bir dosya seçin!");
+
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+
+        try {
+            const response = await fetch(`${API_URL}/api/files/upload`, {
+                method: 'POST',
+                body: formData
+            });
+            if (response.ok) {
+                alert("Dosya başarıyla yüklendi!");
+                fileInput.value = ""; // Girişi temizle
+                loadFiles(); // Listeyi güncelle
+            }
+        } catch (error) {
+            console.error("Hata:", error);
+            alert("Yükleme başarısız. Backend çalışıyor mu kontrol et!");
+        }
+    }
+
+    async function loadFiles() {
+        try {
+            const res = await fetch(`${API_URL}/api/files/list`);
+            const files = await res.json();
+            const listUl = document.getElementById('fileList');
+            listUl.innerHTML = '';
+
+            files.forEach(file => {
+                const li = document.createElement('li');
+                li.textContent = file;
+                li.onclick = () => showPreview(file);
+                listUl.appendChild(li);
+            });
+        } catch (error) {
+            console.error("Liste yüklenemedi:", error);
+        }
+    }
+
+    function showPreview(fileName) {
+        const previewArea = document.getElementById('previewArea');
+        const fileUrl = `${API_URL}/uploads/${fileName}`;
+        const ext = fileName.split('.').pop().toLowerCase();
+
+        if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) {
+            previewArea.innerHTML = `<img src="${fileUrl}" alt="${fileName}">`;
+        } else if (ext === 'pdf') {
+            previewArea.innerHTML = `<iframe src="${fileUrl}"></iframe>`;
+        } else {
+            // Metin dosyaları veya diğerleri için iframe deniyoruz
+            previewArea.innerHTML = `<iframe src="${fileUrl}"></iframe>`;
+        }
+    }
+</script>
+
+</body>
+</html>
